@@ -1,0 +1,21 @@
+@using GeekProject.BoringCms.Models
+@using Microsoft.Extensions.Hosting
+@inject IHostEnvironment HostEnvironment
+@model BlogIndexViewModel
+@{
+    ViewData["Title"] = "Blog";
+}
+<h1>Blog</h1>
+@foreach (var post in Model.Posts)
+{
+    if (post.PublishedAt.Date >= DateTime.Today && (!post.IsDraft || HostEnvironment.IsDevelopment()))
+    {
+        <article>
+            <h2><a href="@post.Url">@post.Title</a></h2>
+            <p>
+                <time datetime="@post.PublishedAt.ToString("O")">@post.PublishedAt.ToString("yyyy-MM-dd")</time>
+                @(post.IsDraft ? " (draft)" : "")
+            </p>
+        </article>
+    }
+}

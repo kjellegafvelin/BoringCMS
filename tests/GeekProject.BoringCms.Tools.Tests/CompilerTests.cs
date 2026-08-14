@@ -1,0 +1,61 @@
+using GeekProject.BoringCms.Tools;
+using Microsoft.EntityFrameworkCore;
+
+namespace GeekProject.BoringCms.Tools.Tests;
+
+public sealed class CompilerTests
+{
+    [Theory]
+    [InlineData("My First Post", "my-first-post")]
+    [InlineData("C# Tips & Tricks", "csharp-tips-tricks")]
+    [InlineData("Hello, World!", "hello-world")]
+    public void SlugGenerator_creates_expected_slugs(string value, string expected)
+    {
+        Assert.Equal(expected, new SlugGenerator().Generate(value));
+    }
+
+    [Fact]
+    public async Task Compiler_writes_blog_docs_dates_and_assets()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "boringcms-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "content", "blog", "2026", "08", "14", "assets"));
+        Directory.CreateDirectory(Path.Combine(root, "content", "docs", "guide"));
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(root, "content", "blog", "2026", "08", "14", "post.md"), """
+                ---
+                title: Test Post
+                ---
+                Body with ![asset](assets/image.txt)
+                """, TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(root, "content", "blog", "2026", "08", "14", "assets", "image.txt"), "asset", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(root, "content", "docs", "index.md"), "---\ntitle: Docs\n---\nRoot", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(root, "content", "docs", "guide", "index.md"), "---\ntitle: Guide\n---\nGuide", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(root, "content", "docs", "guide", "install.md"), "---\ntitle: Install\norder: 10\n---\nInstall", TestContext.Current.CancellationToken);
+
+            await new CmsCompiler(new FrontMatterParser(), new SlugGenerator(), new MarkdownRenderer()).CompileAsync(new CmsCompilerOptions { ContentRoot = root }, TestContext.Current.CancellationToken);
+
+            Assert.True(File.Exists(Path.Combine(root, "site.db")));
+            Assert.True(File.Exists(Path.Combine(root, "wwwroot", "assets", "blog", "2026", "08", "14", "image.txt")));
+            var dbOptions = new DbContextOptionsBuilder<CmsCompilationDbContext>()
+                .UseSqlite($"Data Source={Path.Combine(root, "site.db")};Pooling=False")
+                .Options;
+            await using (var context = new CmsCompilationDbContext(dbOptions))
+            {
+                var blogPost = await context.BlogPosts.SingleAsync(TestContext.Current.CancellationToken);
+                Assert.Equal("post", blogPost.Slug);
+                Assert.Equal(new DateTime(2026, 8, 14, 0, 0, 0, DateTimeKind.Utc), blogPost.PublishedAt);
+                Assert.Contains("/assets/blog/2026/08/14/image.txt", blogPost.Html);
+                Assert.Equal(3, await context.DocsNodes.CountAsync(TestContext.Current.CancellationToken));
+                await context.Database.CloseConnectionAsync();
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
+    }
+}

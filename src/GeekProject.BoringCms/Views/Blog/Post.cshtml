@@ -1,0 +1,22 @@
+@using GeekProject.BoringCms.Models
+@using Microsoft.Extensions.Hosting
+@inject IHostEnvironment HostEnvironment
+@model BlogPostViewModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+@if (Model.PublishedAt.Date == DateTime.Today && (!Model.IsDraft || HostEnvironment.IsDevelopment()))
+{
+    <article>
+        <h1>@Model.Title</h1>
+        <p>
+            <time datetime="@Model.PublishedAt.ToString("O")">@Model.PublishedAt.ToString("yyyy-MM-dd")</time>
+            @if (DateOnly.FromDateTime(Model.UpdatedAt) > DateOnly.FromDateTime(Model.PublishedAt))
+            {
+                <span> (updated <time datetime="@Model.UpdatedAt.ToString("O")">@Model.UpdatedAt.ToString("yyyy-MM-dd")</time>)</span>
+            }
+            @(Model.IsDraft ? " (draft)" : "")
+        </p>
+        @Html.Raw(Model.Html)
+    </article>
+}

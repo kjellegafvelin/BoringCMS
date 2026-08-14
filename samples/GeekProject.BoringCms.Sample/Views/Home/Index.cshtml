@@ -1,0 +1,19 @@
+@model HomeViewModel
+
+@{
+    ViewData["Title"] = "Sample Home";
+}
+
+<h1>GeekProject BoringCMS Sample</h1>
+<p>This page overrides the default BoringCMS home view.</p>
+
+<ul>
+    @if (Model.BlogPath is not null)
+    {
+        <li><a href="@Model.BlogPath">Read the blog</a></li>
+    }
+    @if (Model.DocsPath is not null)
+    {
+        <li><a href="@Model.DocsPath">Read the documentation</a></li>
+    }
+</ul>

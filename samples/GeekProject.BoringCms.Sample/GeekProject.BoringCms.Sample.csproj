@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GeekProject.BoringCms\GeekProject.BoringCms.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+    <BoringCmsDatabasePath>site.db</BoringCmsDatabasePath>
+  </PropertyGroup>
+
+  <Target Name="CompileBoringCmsContent" BeforeTargets="Build" Inputs="$(MSBuildProjectDirectory)\content\**\*.md" Outputs="$(MSBuildProjectDirectory)\site.db" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\..\src\GeekProject.BoringCms.Tools\GeekProject.BoringCms.Tools.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
+    <Exec Command="dotnet &quot;$(MSBuildProjectDirectory)\..\..\src\GeekProject.BoringCms.Tools\bin\$(Configuration)\net10.0\GeekProject.BoringCms.Tools.dll&quot; --content-root &quot;$(MSBuildProjectDirectory)&quot; --database &quot;$(BoringCmsDatabasePath)&quot; --wwwroot wwwroot" />
+  </Target>
+
+  <Target Name="CleanBoringCmsDatabase" AfterTargets="Clean">
+    <Delete Files="$(MSBuildProjectDirectory)\$(BoringCmsDatabasePath)" />
+  </Target>
+
+  <Target Name="CopyBoringCmsContentToOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_BoringCmsAssetFiles Include="$(MSBuildProjectDirectory)\wwwroot\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\$(BoringCmsDatabasePath)" DestinationFiles="$(OutputPath)site.db" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_BoringCmsAssetFiles)" DestinationFiles="@(_BoringCmsAssetFiles->'$(OutputPath)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyBoringCmsContentToPublish" AfterTargets="Publish" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_BoringCmsPublishAssetFiles Include="$(MSBuildProjectDirectory)\wwwroot\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\$(BoringCmsDatabasePath)" DestinationFiles="$(PublishDir)site.db" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_BoringCmsPublishAssetFiles)" DestinationFiles="@(_BoringCmsPublishAssetFiles->'$(PublishDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

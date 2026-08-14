@@ -1,1 +1,134 @@
 # BoringCMS
+
+A small, modular Markdown CMS for ASP.NET Core. BoringCMS compiles Markdown content to SQLite at build time and serves it through an ASP.NET Core Razor Class Library at runtime.
+
+The repository contains:
+
+- `GeekProject.BoringCms`: runtime MVC integration, blog and docs controllers, read-only SQLite storage, options, and overridable Razor views.
+- `GeekProject.BoringCms.Tools`: build-time Markdown compiler, front matter parser, slug generation, HTML rendering, asset copying, and SQLite generation.
+- `samples/GeekProject.BoringCms.Sample`: a working ASP.NET Core application with sample blog and documentation content.
+
+## Requirements
+
+- .NET 10 SDK
+
+## Run the sample
+
+```powershell
+dotnet run --project samples/GeekProject.BoringCms.Sample
+```
+
+Open the URL printed by ASP.NET Core. The sample exposes:
+
+- `/`: home page
+- `/blog`: blog index
+- `/blog/<slug>`: individual blog posts
+- `/docs`: documentation index
+- `/docs/<path>`: documentation pages
+
+The sample build compiles Markdown from `samples/GeekProject.BoringCms.Sample/content/` into `site.db` and copies content assets into `wwwroot/`.
+
+## Add BoringCMS to an application
+
+Reference the runtime project or package, then register the CMS services and enabled modules:
+
+```csharp
+using GeekProject.BoringCms.Extensions;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services
+	.AddBoringCms(options =>
+	{
+		options.DatabasePath = "site.db";
+		options.WwwrootPath = "wwwroot";
+		options.IncludeDrafts = builder.Environment.IsDevelopment();
+	})
+	.AddBlog()
+	.AddDocs();
+
+var app = builder.Build();
+
+app.UseStaticFiles();
+app.MapBoringCms();
+
+app.Run();
+```
+
+`AddBlog()` and `AddDocs()` are opt-in. `MapBoringCms()` registers only the modules that have been enabled.
+
+## Content structure
+
+Blog content uses the year, month, and day directories to determine its publish date. The directory is not included in the URL:
+
+```text
+content/
+└── blog/
+	└── 2026/
+		└── 08/
+			└── 14/
+				├── hello-world.md
+				└── assets/
+					└── image.png
+```
+
+This produces `/blog/hello-world`. Blog front matter requires `title`; `slug` and `draft` are optional:
+
+```yaml
+---
+title: Hello, world
+slug: hello-world
+draft: false
+---
+
+Markdown content goes here.
+```
+
+Documentation content maps its directory structure to the URL and uses `index.md` for the directory page:
+
+```text
+content/
+└── docs/
+	├── index.md
+	└── getting-started/
+		├── index.md
+		└── installation.md
+```
+
+This produces `/docs`, `/docs/getting-started`, and `/docs/getting-started/installation`. Documentation supports the optional `order` front matter field for sibling navigation; entries without an order are sorted alphabetically.
+
+Keep assets in an `assets/` directory next to their Markdown source. The compiler copies them to `wwwroot/assets/` and rewrites relative Markdown links.
+
+## Configuration
+
+The main options are:
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `BoringCmsOptions.DatabasePath` | `site.db` | Compiled SQLite database path |
+| `BoringCmsOptions.WwwrootPath` | `wwwroot` | Compiled asset output directory |
+| `BoringCmsOptions.IncludeDrafts` | `false` | Include drafts in runtime queries and navigation |
+| `BlogOptions.Path` | `/blog` | Blog route prefix |
+| `DocsOptions.Path` | `/docs` | Documentation route prefix |
+
+Host application Razor views override the default views shipped by the runtime library. Set `UseDefaultViews = false` on the blog or docs options when the host supplies the corresponding views and the packaged defaults should not be used.
+
+Drafts are intended for development preview. Enable them only in a development environment; they are excluded from public access and navigation by default.
+
+## Development commands
+
+```powershell
+# Build the solution
+dotnet build GeekProject.BoringCms.slnx
+
+# Run all tests
+dotnet test GeekProject.BoringCms.slnx
+
+# Force a local content rebuild when records or assets were removed
+dotnet build -p:CmsRebuild=true
+
+# Publish the sample
+dotnet publish samples/GeekProject.BoringCms.Sample
+```
+
+Build and publish output includes the immutable compiled `site.db` and compiled assets. The compiler/tools project is a build-time dependency and is not required as an application runtime dependency.

@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <BoringCmsContentRoot Condition="'$(BoringCmsContentRoot)' == ''">$(MSBuildProjectDirectory)</BoringCmsContentRoot>
+    <BoringCmsDatabasePath Condition="'$(BoringCmsDatabasePath)' == ''">site.db</BoringCmsDatabasePath>
+    <BoringCmsWwwrootPath Condition="'$(BoringCmsWwwrootPath)' == ''">wwwroot</BoringCmsWwwrootPath>
+  </PropertyGroup>
+</Project>

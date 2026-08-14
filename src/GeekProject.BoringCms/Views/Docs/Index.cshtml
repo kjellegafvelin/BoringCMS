@@ -1,0 +1,17 @@
+@using GeekProject.BoringCms.Models
+@model DocsPageViewModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+<aside>
+    <ul>
+    @foreach (var item in Model.Navigation.Items)
+    {
+        <li><a href="@item.Url">@item.Title</a></li>
+    }
+    </ul>
+</aside>
+<article>
+    <h1>@Model.Title</h1>
+    @Html.Raw(Model.Html)
+</article>

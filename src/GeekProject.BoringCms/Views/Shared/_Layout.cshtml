@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - BoringCMS</title>
+    <style>
+        body { font-family: system-ui, sans-serif; line-height: 1.6; margin: 0 auto; max-width: 70rem; padding: 2rem; }
+        nav { display: flex; gap: 1rem; margin-bottom: 2rem; }
+        main { max-width: 52rem; }
+        code, pre { background: #f1f3f5; }
+        code { padding: .1rem .25rem; }
+        pre { overflow-x: auto; padding: 1rem; }
+    </style>
+</head>
+<body>
+    <nav><a href="/blog">Blog</a><a href="/docs">Docs</a></nav>
+    <main>@RenderBody()</main>
+</body>
+</html>
