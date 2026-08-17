@@ -30,7 +30,16 @@ The sample build compiles Markdown from `samples/GeekProject.BoringCms.Sample/co
 
 ## Add BoringCMS to an application
 
-Reference the runtime project or package, then register the CMS services and enabled modules:
+Install both packages in the consuming ASP.NET Core application:
+
+```powershell
+dotnet add package GeekProject.BoringCms
+dotnet add package GeekProject.BoringCms.Tools
+```
+
+`GeekProject.BoringCms` provides the runtime MVC integration, storage, and Razor views. `GeekProject.BoringCms.Tools` is imported by MSBuild and compiles the application's `content/` directory into `site.db` and `wwwroot/` assets during build and publish. The compiler is not deployed as an application runtime dependency.
+
+Register the CMS services and enabled modules:
 
 ```csharp
 using GeekProject.BoringCms.Extensions;
@@ -56,6 +65,8 @@ app.Run();
 ```
 
 `AddBlog()` and `AddDocs()` are opt-in. `MapBoringCms()` registers only the modules that have been enabled.
+
+The build-time defaults can be changed with `BoringCmsContentRoot`, `BoringCmsDatabasePath`, and `BoringCmsWwwrootPath` MSBuild properties. Use `-p:CmsRebuild=true` when a local rebuild must remove records or assets left by deleted content.
 
 ## Content structure
 
@@ -129,6 +140,9 @@ dotnet build -p:CmsRebuild=true
 
 # Publish the sample
 dotnet publish samples/GeekProject.BoringCms.Sample
+
+# Validate package consumption from a clean temporary application
+pwsh -NoProfile -File tests/PackageConsumerSmoke.ps1
 ```
 
 Build and publish output includes the immutable compiled `site.db` and compiled assets. The compiler/tools project is a build-time dependency and is not required as an application runtime dependency.

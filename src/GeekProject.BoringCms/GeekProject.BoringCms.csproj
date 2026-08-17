@@ -6,12 +6,16 @@
     <Nullable>enable</Nullable>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <PackageId>GeekProject.BoringCms</PackageId>
-    <PackageVersion>0.1.0</PackageVersion>
+    <Description>Runtime Markdown CMS integration for ASP.NET Core with blog and documentation support.</Description>
+    <PackageTags>aspnetcore;cms;markdown;sqlite;razor</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>Initial release of the BoringCMS runtime package.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.11" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 
 </Project>
