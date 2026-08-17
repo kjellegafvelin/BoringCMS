@@ -5,7 +5,7 @@
 @{
     ViewData["Title"] = Model.Title;
 }
-@if (Model.PublishedAt.Date == DateTime.Today && (!Model.IsDraft || HostEnvironment.IsDevelopment()))
+@if (Model.PublishedAt.Date <= DateTime.Today && (!Model.IsDraft || HostEnvironment.IsDevelopment()))
 {
     <article>
         <h1>@Model.Title</h1>
