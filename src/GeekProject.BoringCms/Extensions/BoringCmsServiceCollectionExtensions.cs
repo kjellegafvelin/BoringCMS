@@ -20,7 +20,10 @@ public static class BoringCmsServiceCollectionExtensions
 
     public static IServiceCollection AddBlog(this IServiceCollection services, Action<BlogOptions>? configure = null)
     {
-        services.AddOptions<BlogOptions>();
+        services.AddOptions<BlogOptions>()
+            .Validate(options => options.DefaultPageSize > 0 && options.DefaultPageSize <= options.MaxPageSize,
+                "DefaultPageSize must be positive and no greater than MaxPageSize.")
+            .Validate(options => options.MaxPageSize > 0, "MaxPageSize must be positive.");
 
         if (configure is not null)
         {

@@ -1,4 +1,4 @@
-namespace GeekProject.BoringCms.Models;
+namespace GeekProject.BoringCms.Sample.ViewModels;
 
 public sealed class HomeViewModel
 {

@@ -10,6 +10,7 @@ internal sealed class SqliteBlogStore(
     SqliteConnectionFactory connectionFactory,
     IDbContextFactory<BlogDbContext> dbContextFactory,
     IOptions<BoringCmsOptions> options,
+    IOptions<BlogOptions> blogOptions,
     IHostEnvironment environment) : IBlogStore
 {
     private bool IncludeDrafts => options.Value.IncludeDrafts && environment.IsDevelopment();
@@ -36,6 +37,55 @@ internal sealed class SqliteBlogStore(
             .ThenBy(post => post.Slug)
             .Select(ToBlogPost())
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<BlogPostPage> GetPostsPageAsync(int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        if (page < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(page), page, "Page must be at least 1.");
+        }
+
+        var pagingOptions = blogOptions.Value;
+        if (pageSize < 1 || pageSize > pagingOptions.MaxPageSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, $"Page size must be between 1 and {pagingOptions.MaxPageSize}.");
+        }
+
+        await ValidateSchemaAsync(cancellationToken);
+        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var visiblePosts = context.BlogPosts
+            .AsNoTracking()
+            .Where(post => (IncludeDrafts || !post.IsDraft) && post.PublishedAt <= DateTime.Today);
+        var totalCount = await visiblePosts.CountAsync(cancellationToken);
+        var totalPages = (totalCount + pageSize - 1) / pageSize;
+        if ((page > totalPages && totalPages > 0) || (page > 1 && totalPages == 0))
+        {
+            return new BlogPostPage
+            {
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount,
+                TotalPages = totalPages
+            };
+        }
+
+        var posts = await visiblePosts
+            .OrderByDescending(post => post.PublishedAt)
+            .ThenBy(post => post.Slug)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(ToBlogPost())
+            .ToListAsync(cancellationToken);
+
+        return new BlogPostPage
+        {
+            Posts = posts,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount,
+            TotalPages = totalPages
+        };
     }
 
     private async Task ValidateSchemaAsync(CancellationToken cancellationToken)

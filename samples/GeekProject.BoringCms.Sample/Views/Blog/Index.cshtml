@@ -18,3 +18,23 @@
         </article>
     }
 }
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Blog pagination">
+        <ol>
+            @for (var pageNumber = 1; pageNumber <= Model.TotalPages; pageNumber++)
+            {
+                <li>
+                    @if (pageNumber == Model.Page)
+                    {
+                        <span aria-current="page">@pageNumber</span>
+                    }
+                    else
+                    {
+                        <a href="@Url.Action("Index", "Blog", new { page = pageNumber, pageSize = Model.PageSize })">@pageNumber</a>
+                    }
+                </li>
+            }
+        </ol>
+    </nav>
+}

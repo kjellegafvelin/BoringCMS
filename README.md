@@ -21,7 +21,7 @@ dotnet run --project samples/GeekProject.BoringCms.Sample
 Open the URL printed by ASP.NET Core. The sample exposes:
 
 - `/`: home page
-- `/blog`: blog index
+- `/blog`: blog index (paged with `?page=N&pageSize=N`)
 - `/blog/<slug>`: individual blog posts
 - `/docs`: documentation index
 - `/docs/<path>`: documentation pages
@@ -122,9 +122,13 @@ The main options are:
 | `BoringCmsOptions.WwwrootPath` | `wwwroot` | Compiled asset output directory |
 | `BoringCmsOptions.IncludeDrafts` | `false` | Include drafts in runtime queries and navigation |
 | `BlogOptions.Path` | `/blog` | Blog route prefix |
+| `BlogOptions.DefaultPageSize` | `10` | Number of posts shown when `pageSize` is omitted |
+| `BlogOptions.MaxPageSize` | `100` | Maximum accepted `pageSize` value |
 | `DocsOptions.Path` | `/docs` | Documentation route prefix |
 
 The host application owns the MVC controllers and Razor views. This keeps the runtime package focused on compiled content access and lets each application choose its own layout and presentation.
+
+The sample blog index accepts `page` and `pageSize` query parameters. `pageSize` defaults to `BlogOptions.DefaultPageSize` and cannot exceed `BlogOptions.MaxPageSize`. Invalid values and pages beyond the final page return `404`; page 1 remains valid when there are no published posts. Consuming applications can use the paged `IBlogStore` method with their own controllers and views.
 
 Drafts are intended for development preview. Enable them only in a development environment; they are excluded from public access and navigation by default.
 

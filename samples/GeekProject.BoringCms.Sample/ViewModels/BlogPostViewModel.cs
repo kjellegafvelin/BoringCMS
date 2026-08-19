@@ -1,13 +1,11 @@
-using GeekProject.BoringCms.Docs;
+namespace GeekProject.BoringCms.Sample.ViewModels;
 
-namespace GeekProject.BoringCms.Models;
-
-public sealed class DocsPageViewModel
+public sealed class BlogPostViewModel
 {
     public string Title { get; init; } = "";
     public string Html { get; init; } = "";
     public string Url { get; init; } = "";
     public bool IsDraft { get; init; }
+    public DateTime PublishedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
-    public DocsNavigation Navigation { get; init; } = new();
 }

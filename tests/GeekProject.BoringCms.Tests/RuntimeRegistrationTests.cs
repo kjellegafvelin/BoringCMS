@@ -42,4 +42,17 @@ public sealed class RuntimeRegistrationTests
         Assert.Equal("/articles/", provider.GetRequiredService<IOptions<BlogOptions>>().Value.Path);
         Assert.Equal("manual", provider.GetRequiredService<IOptions<DocsOptions>>().Value.Path);
     }
+
+    [Fact]
+    public void AddBlog_uses_expected_paging_defaults()
+    {
+        var services = new ServiceCollection();
+        services.AddBoringCms().AddBlog();
+
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<BlogOptions>>().Value;
+
+        Assert.Equal(10, options.DefaultPageSize);
+        Assert.Equal(100, options.MaxPageSize);
+    }
 }

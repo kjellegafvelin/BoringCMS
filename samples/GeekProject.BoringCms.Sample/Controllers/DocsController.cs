@@ -1,6 +1,6 @@
-using GeekProject.BoringCms.Models;
 using GeekProject.BoringCms.Options;
 using GeekProject.BoringCms.Storage;
+using GeekProject.BoringCms.Sample.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
