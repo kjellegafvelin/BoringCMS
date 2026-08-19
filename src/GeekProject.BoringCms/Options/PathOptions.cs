@@ -1,6 +1,6 @@
 namespace GeekProject.BoringCms.Options;
 
-internal static class PathOptions
+public static class PathOptions
 {
     public static string NormalizeRoute(string value)
     {

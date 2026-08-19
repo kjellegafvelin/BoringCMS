@@ -13,7 +13,7 @@ These choices are settled and drive the phases below:
 * **Deletions** — treated as a dev-only concern. CI/CD builds from a clean tree, so orphan records can't occur in production; locally, `-p:CmsRebuild=true` clears them.
 * **Raw HTML trust** — decided up front in Phase 4 (content authors are trusted repo contributors), and Markdig is configured accordingly.
 * **Schema versioning** — the compiled database carries a schema-version stamp; the runtime checks compatibility and fails fast on mismatch.
-* **Hosting** — the runtime ships as a **Razor Class Library** with thin MVC controllers. App views override packaged defaults via view-engine precedence; a minimal overridable default `_Layout` ships for zero-config first run; a `UseDefaultViews` option disables packaged views entirely.
+* **Hosting** — the runtime ships as a regular class library with storage services, view models, and configurable endpoint route mapping. The consuming application owns MVC controllers and Razor views; the sample application provides the reference controllers, home route, layout, and module views.
 * **Drafts** — a dev-only "include drafts" mode compiles drafts but only serves/navigates them when explicitly enabled.
 * **SQLite runtime** — `Microsoft.Data.Sqlite` with `Mode=ReadOnly` and a shared, pooled connection.
 
@@ -27,13 +27,12 @@ Create a solution roughly like:
 GeekProject.BoringCms.sln
 │
 ├── src/
-│   ├── GeekProject.BoringCms/          (Razor Class Library)
+│   ├── GeekProject.BoringCms/          (runtime class library)
 │   │   ├── Blog/
 │   │   ├── Docs/
 │   │   ├── Content/
 │   │   ├── Storage/
 │   │   ├── Hosting/
-│   │   └── Views/                      (default, overridable Razor views)
 │   │
 │   └── GeekProject.BoringCms.Tools/
 │       ├── Compiler/
@@ -48,11 +47,11 @@ I'd initially keep this to **two projects**, not five or ten.
 
 ### `GeekProject.BoringCms`
 
-Runtime NuGet package, shipped as a **Razor Class Library** so it can carry default (overridable) views and controllers.
+Runtime NuGet package, shipped as a regular class library. It provides runtime content access, view models, options, and route mapping; the consuming application supplies controllers and views.
 
 Responsible for:
 
-* ASP.NET Core integration (MVC controllers + RCL views)
+* ASP.NET Core integration (shared services and route mapping)
 * Blog runtime
 * Docs runtime
 * SQLite access (read-only)
@@ -561,7 +560,6 @@ builder.Services
     .AddDocs(options =>
     {
         options.Path = "/docs";
-        options.UseDefaultViews = true;    // set false for bring-your-own views
     });
 ```
 
@@ -579,7 +577,7 @@ A matching `app.MapBoringCms()` registers the controller routes, building each r
 
 * `IBlogStore`
 * blog options
-* `BlogController` (thin MVC controller in the RCL)
+* blog view model and runtime services; the consuming application owns `BlogController`
 * blog view model
 * blog services
 
@@ -601,7 +599,7 @@ does:
 ```text
 Route ({blogPath}/{slug})
   ↓
-BlogController
+BlogController (consuming application)
   ↓
 IBlogStore
   ↓
@@ -624,7 +622,7 @@ Draft posts return 404 for normal public requests, **unless** `IncludeDrafts` is
 
 * `IDocsStore`
 * docs options
-* `DocsController` (thin MVC controller in the RCL)
+* docs navigation and view models; the consuming application owns `DocsController`
 * docs navigation
 * docs view models
 
@@ -646,7 +644,7 @@ does:
 ```text
 Route ({docsPath}/{**path})
   ↓
-DocsController
+DocsController (consuming application)
   ↓
 IDocsStore
   ↓
@@ -663,9 +661,9 @@ The view model should include the navigation tree required by the docs layout. D
 
 ---
 
-# Phase 14 — Integrate Razor rendering
+# Phase 14 — Integrate host-owned Razor rendering
 
-The CMS ships default views inside the RCL, but the consuming application can **override any view** by placing a file at the same location — MVC's view engine checks the host application's view locations before the RCL's, so app files win automatically with no configuration.
+The consuming application registers MVC and owns the controllers and Razor views. The CMS supplies runtime stores, options, and view models; the application decides how those models become HTML.
 
 The consuming application may own:
 
@@ -683,7 +681,7 @@ Views/
     └── _Layout.cshtml
 ```
 
-The CMS provides models.
+The CMS provides models, and the sample application demonstrates the controller-to-store mapping.
 
 For example:
 
@@ -710,46 +708,19 @@ for the already-rendered Markdown HTML. This is safe here **only because** the r
 
 ---
 
-# Phase 15 — Default Razor views
+# Phase 15 — Application presentation
 
-For a good developer experience, the RCL provides default views **and a minimal, overridable default `_Layout`**, so a brand-new app renders with zero extra files.
-
-The consuming app can simply run:
+The sample application owns the reference presentation:
 
 ```csharp
+builder.Services.AddControllersWithViews();
 builder.Services
     .AddBoringCms()
     .AddBlog()
     .AddDocs();
 ```
 
-and get a working site immediately.
-
-But if they add:
-
-```text
-Views/Blog/Post.cshtml
-```
-
-or their own `Views/Shared/_Layout.cshtml`, the application view overrides the default automatically.
-
-That gives you:
-
-```text
-Default CMS UI (RCL views + default _Layout)
-       ↓
-override per-file when needed
-       ↓
-Application UI
-```
-
-Teams that want to force their own views entirely can opt out with:
-
-```csharp
-.AddBlog(o => o.UseDefaultViews = false)
-```
-
-without forcing users to start by creating templates.
+Applications can copy or replace the sample controllers and views to match their own routes, layout, and presentation. There is no packaged default-view fallback and no `UseDefaultViews` option.
 
 ---
 
@@ -975,7 +946,7 @@ SQLite (read-only)
   ↓
 IBlogStore
   ↓
-BlogController (RCL)
+BlogController (consuming application)
   ↓
 Razor
 ```
@@ -1004,7 +975,6 @@ Add:
 
 * incremental builds
 * validation
-* default views
 * error messages
 * logging
 * configuration

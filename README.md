@@ -1,10 +1,10 @@
 # BoringCMS
 
-A small, modular Markdown CMS for ASP.NET Core. BoringCMS compiles Markdown content to SQLite at build time and serves it through an ASP.NET Core Razor Class Library at runtime.
+A small, modular Markdown CMS for ASP.NET Core. BoringCMS compiles Markdown content to SQLite at build time and serves it through runtime services and configurable endpoint routes.
 
 The repository contains:
 
-- `GeekProject.BoringCms`: runtime MVC integration, blog and docs controllers, read-only SQLite storage, options, and overridable Razor views.
+- `GeekProject.BoringCms`: runtime services, blog and docs stores, read-only SQLite storage, options, view models, and configurable endpoint routes.
 - `GeekProject.BoringCms.Tools`: build-time Markdown compiler, front matter parser, slug generation, HTML rendering, asset copying, and SQLite generation.
 - `samples/GeekProject.BoringCms.Sample`: a working ASP.NET Core application with sample blog and documentation content.
 
@@ -37,7 +37,7 @@ dotnet add package GeekProject.BoringCms
 dotnet add package GeekProject.BoringCms.Tools
 ```
 
-`GeekProject.BoringCms` provides the runtime MVC integration, storage, and Razor views. `GeekProject.BoringCms.Tools` is imported by MSBuild and compiles the application's `content/` directory into `site.db` and `wwwroot/` assets during build and publish. The compiler is not deployed as an application runtime dependency.
+`GeekProject.BoringCms` provides runtime services, storage, view models, and route mapping. The consuming application must register MVC and provide controllers and Razor views. `GeekProject.BoringCms.Tools` is imported by MSBuild and compiles the application's `content/` directory into `site.db` and `wwwroot/` assets during build and publish. The compiler is not deployed as an application runtime dependency.
 
 Register the CMS services and enabled modules:
 
@@ -46,6 +46,7 @@ using GeekProject.BoringCms.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddControllersWithViews();
 builder.Services
 	.AddBoringCms(options =>
 	{
@@ -59,6 +60,7 @@ builder.Services
 var app = builder.Build();
 
 app.UseStaticFiles();
+app.MapControllerRoute("home", "", new { controller = "Home", action = "Index" });
 app.MapBoringCms();
 
 app.Run();
@@ -122,7 +124,7 @@ The main options are:
 | `BlogOptions.Path` | `/blog` | Blog route prefix |
 | `DocsOptions.Path` | `/docs` | Documentation route prefix |
 
-Host application Razor views override the default views shipped by the runtime library. Set `UseDefaultViews = false` on the blog or docs options when the host supplies the corresponding views and the packaged defaults should not be used.
+The host application owns the MVC controllers and Razor views. This keeps the runtime package focused on compiled content access and lets each application choose its own layout and presentation.
 
 Drafts are intended for development preview. Enable them only in a development environment; they are excluded from public access and navigation by default.
 

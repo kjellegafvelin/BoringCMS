@@ -15,7 +15,6 @@ public static class BoringCmsServiceCollectionExtensions
         }
 
         services.AddSingleton<SqliteConnectionFactory>();
-        services.AddControllersWithViews().AddApplicationPart(typeof(BoringCmsServiceCollectionExtensions).Assembly);
         return services;
     }
 

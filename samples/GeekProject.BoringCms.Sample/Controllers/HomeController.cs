@@ -4,7 +4,7 @@ using GeekProject.BoringCms.Storage;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace GeekProject.BoringCms.Controllers;
+namespace GeekProject.BoringCms.Sample.Controllers;
 
 [ApiExplorerSettings(IgnoreApi = true)]
 public sealed class HomeController(IServiceProvider services) : Controller

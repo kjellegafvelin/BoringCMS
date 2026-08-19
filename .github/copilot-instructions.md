@@ -3,7 +3,7 @@
 ## Project shape
 
 - This is a .NET 10 solution (`GeekProject.BoringCms.slnx`) with nullable reference types and implicit usings enabled.
-- `src/GeekProject.BoringCms` is the runtime Razor Class Library. Keep MVC integration, controllers, runtime content access, options, storage, view models, and default Razor views here.
+- `src/GeekProject.BoringCms` is the runtime class library. Keep runtime content access, options, storage, view models, and endpoint route mapping here; consuming applications own MVC controllers and Razor views.
 - `src/GeekProject.BoringCms.Tools` is the build-time compiler. Keep Markdown discovery, front matter parsing, slug generation, rendering, asset copying, SQLite generation, and MSBuild packaging here.
 - `samples/GeekProject.BoringCms.Sample` is the integration sample and owns its consuming app views and content.
 - `tests/GeekProject.BoringCms.Tests` covers runtime behavior; `tests/GeekProject.BoringCms.Tools.Tests` covers compiler behavior.
@@ -39,7 +39,7 @@
 - Keep SQLite runtime access read-only, shared, and pooled; the compiler owns database creation. Preserve schema-version compatibility checks and fail fast on mismatches.
 - `AddBoringCms()` registers shared services. Blog and Docs are opt-in through `AddBlog()` and `AddDocs()`; `MapBoringCms()` should register only enabled module routes.
 - Drafts are compiled but excluded from public access and navigation unless `IncludeDrafts` is enabled in Development. Do not make draft preview production behavior.
-- Route prefixes, database paths, asset targets, and default-view behavior are configurable. Host application Razor views override RCL defaults; `UseDefaultViews = false` requires the host view to exist.
+- Route prefixes, database paths, and asset targets are configurable. Host applications own the controllers, layouts, and Razor views used to render compiled content.
 - Raw HTML in compiled Markdown is trusted because content authors are trusted repository contributors. Preserve `@Html.Raw` only for this compile-time content boundary; add sanitization before accepting untrusted content.
 - When changing compiler behavior, test slug generation, front-matter defaults, dates, asset rewriting, duplicates, drafts, docs hierarchy/navigation, rebuilds, and incremental compilation. When changing runtime behavior, test route composition, 404 behavior, schema mismatches, read-only access, publish output, and view overrides.
 - Keep changes focused and avoid unrelated formatting or generated-file changes.

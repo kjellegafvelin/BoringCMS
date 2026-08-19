@@ -1,6 +1,7 @@
 using GeekProject.BoringCms.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddControllersWithViews();
 builder.Services
 	.AddBoringCms(options =>
 	{
@@ -14,6 +15,7 @@ builder.Services
 var app = builder.Build();
 
 app.UseStaticFiles();
+app.MapControllerRoute("sample-home", "", new { controller = "Home", action = "Index" });
 app.MapBoringCms();
 
 

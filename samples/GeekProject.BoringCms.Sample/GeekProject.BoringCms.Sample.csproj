@@ -12,6 +12,10 @@
     <BoringCmsDatabasePath>site.db</BoringCmsDatabasePath>
   </PropertyGroup>
 
+  <ItemGroup>
+    <RazorGenerate Include="Views\**\*.cshtml" />
+  </ItemGroup>
+
   <Target Name="CompileBoringCmsContent" BeforeTargets="Build" Inputs="$(MSBuildProjectDirectory)\content\**\*.md" Outputs="$(MSBuildProjectDirectory)\site.db" Condition="'$(DesignTimeBuild)' != 'true'">
     <MSBuild Projects="$(MSBuildProjectDirectory)\..\..\src\GeekProject.BoringCms.Tools\GeekProject.BoringCms.Tools.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
     <Exec Command="dotnet &quot;$(MSBuildProjectDirectory)\..\..\src\GeekProject.BoringCms.Tools\bin\$(Configuration)\net10.0\GeekProject.BoringCms.Tools.dll&quot; --content-root &quot;$(MSBuildProjectDirectory)&quot; --database &quot;$(BoringCmsDatabasePath)&quot; --wwwroot wwwroot" />

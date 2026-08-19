@@ -1,10 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <PackageId>GeekProject.BoringCms</PackageId>
     <Description>Runtime Markdown CMS integration for ASP.NET Core with blog and documentation support.</Description>
     <PackageTags>aspnetcore;cms;markdown;sqlite;razor</PackageTags>

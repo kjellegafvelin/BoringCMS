@@ -14,8 +14,6 @@ public static class BoringCmsEndpointRouteBuilderExtensions
         var blog = services.GetService<Microsoft.Extensions.Options.IOptions<BlogOptions>>()?.Value;
         var docs = services.GetService<Microsoft.Extensions.Options.IOptions<DocsOptions>>()?.Value;
 
-        endpoints.MapControllerRoute("boringcms-home", "", new { controller = "Home", action = "Index" });
-
         if (services.GetService<IBlogStore>() is not null && blog is not null)
         {
             var path = PathOptions.NormalizeRoute(blog.Path).Trim('/');
