@@ -3,5 +3,7 @@
     <BoringCmsContentRoot Condition="'$(BoringCmsContentRoot)' == ''">$(MSBuildProjectDirectory)</BoringCmsContentRoot>
     <BoringCmsDatabasePath Condition="'$(BoringCmsDatabasePath)' == ''">site.db</BoringCmsDatabasePath>
     <BoringCmsWwwrootPath Condition="'$(BoringCmsWwwrootPath)' == ''">wwwroot</BoringCmsWwwrootPath>
+    <BoringCmsBlogPath Condition="'$(BoringCmsBlogPath)' == ''">/blog</BoringCmsBlogPath>
+    <BoringCmsDocsPath Condition="'$(BoringCmsDocsPath)' == ''">/docs</BoringCmsDocsPath>
   </PropertyGroup>
 </Project>

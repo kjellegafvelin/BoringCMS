@@ -68,7 +68,25 @@ app.Run();
 
 `AddBlog()` and `AddDocs()` are opt-in. `MapBoringCms()` registers only the modules that have been enabled.
 
-The build-time defaults can be changed with `BoringCmsContentRoot`, `BoringCmsDatabasePath`, and `BoringCmsWwwrootPath` MSBuild properties. Use `-p:CmsRebuild=true` when a local rebuild must remove records or assets left by deleted content.
+The build-time defaults can be changed with `BoringCmsContentRoot`, `BoringCmsDatabasePath`, `BoringCmsWwwrootPath`, `BoringCmsBlogPath`, and `BoringCmsDocsPath` MSBuild properties. Keep the build-time blog and docs paths aligned with `BlogOptions.Path` and `DocsOptions.Path`. Use `-p:CmsRebuild=true` when a local rebuild must remove records or assets left by deleted content.
+
+For example, configure custom route prefixes in the application project:
+
+```xml
+<PropertyGroup>
+  <BoringCmsBlogPath>/news</BoringCmsBlogPath>
+  <BoringCmsDocsPath>/manual</BoringCmsDocsPath>
+</PropertyGroup>
+```
+
+Then use the same values at runtime:
+
+```csharp
+builder.Services
+	.AddBoringCms()
+	.AddBlog(options => options.Path = "/news")
+	.AddDocs(options => options.Path = "/manual");
+```
 
 ## Content structure
 
@@ -112,6 +130,8 @@ This produces `/docs`, `/docs/getting-started`, and `/docs/getting-started/insta
 
 Keep assets in an `assets/` directory next to their Markdown source. The compiler copies them to `wwwroot/assets/` and rewrites relative Markdown links.
 
+Links to Markdown sources beginning with `content/` are rewritten to their public routes. For example, `content/blog/2026/08/14/hello-world.md` becomes `/blog/hello-world`, and `content/docs/getting-started/installation.md` becomes `/docs/getting-started/installation`. Configured route prefixes and front-matter slugs are respected.
+
 ## Configuration
 
 The main options are:
@@ -148,6 +168,8 @@ dotnet build -p:CmsRebuild=true
 dotnet publish samples/GeekProject.BoringCms.Sample
 
 # Validate package consumption from a clean temporary application
+dotnet clean src/GeekProject.BoringCms.Tools/GeekProject.BoringCms.Tools.csproj -c Release
+dotnet build src/GeekProject.BoringCms.Tools/GeekProject.BoringCms.Tools.csproj -c Release --no-restore
 pwsh -NoProfile -File tests/PackageConsumerSmoke.ps1
 ```
 

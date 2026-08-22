@@ -12,6 +12,8 @@ public static class Program
                 case "--content-root": options.ContentRoot = args[++index]; break;
                 case "--database": options.OutputDatabasePath = args[++index]; break;
                 case "--wwwroot": options.WwwrootPath = args[++index]; break;
+                case "--blog-path": options.BlogPath = args[++index]; break;
+                case "--docs-path": options.DocsPath = args[++index]; break;
                 case "--blog-only": options.CompileDocs = false; break;
                 case "--docs-only": options.CompileBlog = false; break;
                 default: throw new ArgumentException($"Unknown argument '{args[index]}'.");

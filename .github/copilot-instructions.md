@@ -31,6 +31,10 @@
 - `dotnet publish` must include the immutable `site.db` at the content root and compiled assets under `wwwroot`, but must not include compiler/tools assemblies.
 - CI that needs Git-derived timestamps must use a full checkout (`fetch-depth: 0`).
 - Use focused project or test commands while iterating, then run the solution-level build and tests for cross-project changes.
+- After changing the Tools CLI, package project, or `build/*.props`/`build/*.targets`, run `tests/PackageConsumerSmoke.ps1` to verify a packed consumer can build and publish without compiler assemblies leaking into runtime output.
+- Before the package smoke test, run `dotnet clean src/GeekProject.BoringCms.Tools/GeekProject.BoringCms.Tools.csproj -c Release` followed by `dotnet build src/GeekProject.BoringCms.Tools/GeekProject.BoringCms.Tools.csproj -c Release --no-restore`. The package currently globs `$(TargetDir)` during project evaluation: packing directly from a clean output can omit `tools/`, while stale output can produce `NU5019` for a previously listed file.
+- When a packaged consumer reports only `MSB3073`, inspect the generated `.nupkg` or installed global-package directory first and confirm `tools/net10.0/GeekProject.BoringCms.Tools.dll` exists. Only then reproduce the exact `dotnet <tool.dll> ...` command directly; this distinguishes package-layout failures from compiler argument or content failures.
+- Build-time `BoringCmsBlogPath` and `BoringCmsDocsPath` values must match runtime `BlogOptions.Path` and `DocsOptions.Path` when validating route-aware content links.
 
 ## Implementation guidance
 

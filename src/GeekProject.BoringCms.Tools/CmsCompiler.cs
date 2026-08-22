@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using GeekProject.BoringCms.Options;
 using Microsoft.EntityFrameworkCore;
 
 namespace GeekProject.BoringCms.Tools;
@@ -39,19 +40,19 @@ public sealed class CmsCompiler(
 
         if (options.CompileBlog)
         {
-            await CompileBlogAsync(context, contentRoot, wwwrootPath, cancellationToken);
+            await CompileBlogAsync(context, contentRoot, wwwrootPath, options, cancellationToken);
         }
 
         if (options.CompileDocs)
         {
-            await CompileDocsAsync(context, contentRoot, wwwrootPath, cancellationToken);
+            await CompileDocsAsync(context, contentRoot, wwwrootPath, options, cancellationToken);
         }
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private async Task CompileBlogAsync(CmsCompilationDbContext context, string contentRoot, string wwwrootPath, CancellationToken cancellationToken)
+    private async Task CompileBlogAsync(CmsCompilationDbContext context, string contentRoot, string wwwrootPath, CmsCompilerOptions options, CancellationToken cancellationToken)
     {
         var blogRoot = Path.Combine(contentRoot, "content", "blog");
         if (!Directory.Exists(blogRoot))
@@ -71,7 +72,7 @@ public sealed class CmsCompiler(
                 throw new InvalidDataException($"Duplicate or invalid blog slug '{slug}' in '{relativeSourcePath}'.");
             }
 
-            var html = RenderWithAssets(document.Body, file, contentRoot, wwwrootPath);
+            var html = RenderWithAssets(document.Body, file, contentRoot, wwwrootPath, options);
             var publishedAt = GetPublishedAt(file, blogRoot);
             var updatedAt = GetLastModified(file, contentRoot);
             context.BlogPosts.Add(new CompiledBlogPost
@@ -87,7 +88,7 @@ public sealed class CmsCompiler(
         }
     }
 
-    private async Task CompileDocsAsync(CmsCompilationDbContext context, string contentRoot, string wwwrootPath, CancellationToken cancellationToken)
+    private async Task CompileDocsAsync(CmsCompilationDbContext context, string contentRoot, string wwwrootPath, CmsCompilerOptions options, CancellationToken cancellationToken)
     {
         var docsRoot = Path.Combine(contentRoot, "content", "docs");
         if (!Directory.Exists(docsRoot))
@@ -112,7 +113,7 @@ public sealed class CmsCompiler(
             }
 
             records.Add(new DocRecord(relativePath, directory, relativeFile, file, RequiredString(document, "title", file),
-                RenderWithAssets(document.Body, file, contentRoot, wwwrootPath), OptionalBool(document, "draft"), OptionalInt(document, "order"), GetLastModified(file, contentRoot)));
+                RenderWithAssets(document.Body, file, contentRoot, wwwrootPath, options), OptionalBool(document, "draft"), OptionalInt(document, "order"), GetLastModified(file, contentRoot)));
         }
 
         var nodes = new Dictionary<string, CompiledDocsNode>(StringComparer.OrdinalIgnoreCase);
@@ -142,13 +143,13 @@ public sealed class CmsCompiler(
         }
     }
 
-    private string RenderWithAssets(string markdown, string markdownFile, string contentRoot, string wwwrootPath)
+    private string RenderWithAssets(string markdown, string markdownFile, string contentRoot, string wwwrootPath, CmsCompilerOptions options)
     {
         var directory = Path.GetDirectoryName(markdownFile)!;
         var sourceAssets = Path.Combine(directory, "assets");
         if (!Directory.Exists(sourceAssets))
         {
-            return markdownRenderer.Render(markdown);
+            return Render(markdown, contentRoot, options);
         }
 
         var contentDirectory = Path.Combine(contentRoot, "content");
@@ -164,7 +165,54 @@ public sealed class CmsCompiler(
 
         var assetPrefix = "/assets/" + relativeDirectory.Trim('/') + "/";
         markdown = Regex.Replace(markdown, "(?<![A-Za-z0-9_])(?:\\./)?assets/", assetPrefix.Replace("$", "$$"));
-        return markdownRenderer.Render(markdown);
+        return Render(markdown, contentRoot, options);
+    }
+
+    private string Render(string markdown, string contentRoot, CmsCompilerOptions options) =>
+        markdownRenderer.Render(markdown, url => ResolveContentUrl(url, contentRoot, options));
+
+    private string ResolveContentUrl(string url, string contentRoot, CmsCompilerOptions options)
+    {
+        if (!url.StartsWith("content/", StringComparison.OrdinalIgnoreCase))
+        {
+            return url;
+        }
+
+        var suffixIndex = url.IndexOfAny(['?', '#']);
+        var sourcePath = suffixIndex < 0 ? url : url[..suffixIndex];
+        var suffix = suffixIndex < 0 ? "" : url[suffixIndex..];
+        var normalizedSourcePath = sourcePath.Replace('/', Path.DirectorySeparatorChar);
+        var file = Path.GetFullPath(Path.Combine(contentRoot, normalizedSourcePath));
+        if (!File.Exists(file) || !Path.GetExtension(file).Equals(".md", StringComparison.OrdinalIgnoreCase))
+        {
+            return url;
+        }
+
+        var document = frontMatterParser.Parse(File.ReadAllText(file));
+        var filename = Path.GetFileNameWithoutExtension(file);
+        var slug = OptionalString(document, "slug") ?? slugGenerator.Generate(filename);
+        var relativePath = sourcePath["content/".Length..];
+
+        if (relativePath.StartsWith("blog/", StringComparison.OrdinalIgnoreCase))
+        {
+            return JoinRoute(options.BlogPath, slug) + suffix;
+        }
+
+        if (relativePath.StartsWith("docs/", StringComparison.OrdinalIgnoreCase))
+        {
+            var docsRelativePath = relativePath["docs/".Length..];
+            var directory = Path.GetDirectoryName(docsRelativePath)?.Replace('\\', '/') ?? "";
+            var pagePath = filename.Equals("index", StringComparison.OrdinalIgnoreCase) ? directory : JoinPath(directory, slug);
+            return JoinRoute(options.DocsPath, pagePath) + suffix;
+        }
+
+        return url;
+    }
+
+    private static string JoinRoute(string prefix, string path)
+    {
+        var normalizedPrefix = PathOptions.NormalizeRoute(prefix);
+        return string.IsNullOrEmpty(path) ? normalizedPrefix : normalizedPrefix.TrimEnd('/') + "/" + path.Trim('/');
     }
 
     private static string RequiredString(MarkdownDocument document, string name, string file)
