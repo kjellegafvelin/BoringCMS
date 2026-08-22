@@ -15,6 +15,7 @@ internal sealed class BlogDbContext(DbContextOptions<BlogDbContext> options) : D
         blogPosts.Property(post => post.SourcePath).HasColumnName("SourcePath").IsRequired();
         blogPosts.Property(post => post.Slug).HasColumnName("Slug").IsRequired();
         blogPosts.Property(post => post.Title).HasColumnName("Title").IsRequired();
+        blogPosts.Property(post => post.Description).HasColumnName("Description").HasMaxLength(200).IsRequired();
         blogPosts.Property(post => post.Html).HasColumnName("Html").IsRequired();
         blogPosts.Property(post => post.IsDraft).HasColumnName("IsDraft").IsRequired();
         blogPosts.Property(post => post.PublishedAt).HasColumnName("PublishedAt").IsRequired();
@@ -28,6 +29,7 @@ internal sealed class BlogPostEntity
     public string SourcePath { get; set; } = "";
     public string Slug { get; set; } = "";
     public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
     public string Html { get; set; } = "";
     public bool IsDraft { get; set; }
     public DateTime PublishedAt { get; set; }

@@ -25,13 +25,14 @@ public sealed class CompilerTests
             await File.WriteAllTextAsync(Path.Combine(root, "content", "blog", "2026", "08", "14", "post.md"), """
                 ---
                 title: Test Post
+                description: Authored summary
                 ---
                 Body with ![asset](assets/image.txt), [this post](content/blog/2026/08/14/post.md), and [installation](content/docs/guide/install.md#start).
                 """, TestContext.Current.CancellationToken);
             await File.WriteAllTextAsync(Path.Combine(root, "content", "blog", "2026", "08", "14", "assets", "image.txt"), "asset", TestContext.Current.CancellationToken);
             await File.WriteAllTextAsync(Path.Combine(root, "content", "docs", "index.md"), "---\ntitle: Docs\n---\nRoot", TestContext.Current.CancellationToken);
             await File.WriteAllTextAsync(Path.Combine(root, "content", "docs", "guide", "index.md"), "---\ntitle: Guide\n---\nGuide", TestContext.Current.CancellationToken);
-            await File.WriteAllTextAsync(Path.Combine(root, "content", "docs", "guide", "install.md"), "---\ntitle: Install\nslug: setup\norder: 10\n---\nInstall", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(root, "content", "docs", "guide", "install.md"), $"---\ntitle: Install\nslug: setup\norder: 10\n---\n{new string('a', 210)}", TestContext.Current.CancellationToken);
 
             await new CmsCompiler(new FrontMatterParser(), new SlugGenerator(), new MarkdownRenderer()).CompileAsync(new CmsCompilerOptions
             {
@@ -49,11 +50,16 @@ public sealed class CompilerTests
             {
                 var blogPost = await context.BlogPosts.SingleAsync(TestContext.Current.CancellationToken);
                 Assert.Equal("post", blogPost.Slug);
+                Assert.Equal("Authored summary", blogPost.Description);
                 Assert.Equal(new DateTime(2026, 8, 14, 0, 0, 0, DateTimeKind.Utc), blogPost.PublishedAt);
                 Assert.Contains("/assets/blog/2026/08/14/image.txt", blogPost.Html);
                 Assert.Contains("href=\"/news/post\"", blogPost.Html);
                 Assert.Contains("href=\"/manual/guide/setup#start\"", blogPost.Html);
                 Assert.Equal(3, await context.DocsNodes.CountAsync(TestContext.Current.CancellationToken));
+                Assert.Equal("Root", (await context.DocsNodes.SingleAsync(node => node.Title == "Docs", TestContext.Current.CancellationToken)).Description);
+                var generatedDescription = (await context.DocsNodes.SingleAsync(node => node.Title == "Install", TestContext.Current.CancellationToken)).Description;
+                Assert.Equal(200, generatedDescription.Length);
+                Assert.Equal($"{new string('a', 197)}...", generatedDescription);
                 await context.Database.CloseConnectionAsync();
             }
         }

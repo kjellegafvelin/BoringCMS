@@ -27,6 +27,7 @@ public sealed class CmsCompilationDbContext(DbContextOptions<CmsCompilationDbCon
             entity.Property(post => post.Slug).IsRequired();
             entity.HasIndex(post => post.Slug).IsUnique();
             entity.Property(post => post.Title).IsRequired();
+            entity.Property(post => post.Description).HasMaxLength(200).IsRequired();
             entity.Property(post => post.Html).IsRequired();
             entity.Property(post => post.IsDraft).IsRequired();
             entity.Property(post => post.PublishedAt).IsRequired();
@@ -43,6 +44,7 @@ public sealed class CmsCompilationDbContext(DbContextOptions<CmsCompilationDbCon
             entity.Property(node => node.RelativePath).IsRequired();
             entity.HasIndex(node => node.RelativePath).IsUnique();
             entity.Property(node => node.Title).IsRequired();
+            entity.Property(node => node.Description).HasMaxLength(200).IsRequired();
             entity.Property(node => node.Html).IsRequired();
             entity.Property(node => node.IsDraft).IsRequired();
             entity.Property(node => node.UpdatedAt).IsRequired();
@@ -66,6 +68,7 @@ public sealed class CompiledBlogPost
     public string SourcePath { get; set; } = "";
     public string Slug { get; set; } = "";
     public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
     public string Html { get; set; } = "";
     public bool IsDraft { get; set; }
     public DateTime PublishedAt { get; set; }
@@ -80,6 +83,7 @@ public sealed class CompiledDocsNode
     public string Slug { get; set; } = "";
     public string RelativePath { get; set; } = "";
     public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
     public string Html { get; set; } = "";
     public bool IsDraft { get; set; }
     public int? SortOrder { get; set; }

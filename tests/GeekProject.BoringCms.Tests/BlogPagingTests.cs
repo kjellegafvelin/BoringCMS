@@ -26,6 +26,7 @@ public sealed class BlogPagingTests
             Assert.Equal(3, firstPage.TotalCount);
             Assert.Equal(2, firstPage.TotalPages);
             Assert.Equal(["newest", "same-date-a"], firstPage.Posts.Select(post => post.Slug));
+            Assert.Equal("Newest description", firstPage.Posts[0].Description);
             Assert.Equal(["same-date-b"], secondPage.Posts.Select(post => post.Slug));
 
             var outOfRangePage = await store.GetPostsPageAsync(int.MaxValue, 2, TestContext.Current.CancellationToken);
@@ -107,23 +108,24 @@ public sealed class BlogPagingTests
         await using var command = connection.CreateCommand();
         command.CommandText = """
             CREATE TABLE Meta (SchemaVersion INTEGER NOT NULL);
-            INSERT INTO Meta (SchemaVersion) VALUES (1);
+            INSERT INTO Meta (SchemaVersion) VALUES (2);
             CREATE TABLE BlogPosts (
                 Id INTEGER PRIMARY KEY,
                 SourcePath TEXT NOT NULL,
                 Slug TEXT NOT NULL,
                 Title TEXT NOT NULL,
+                Description TEXT NOT NULL,
                 Html TEXT NOT NULL,
                 IsDraft INTEGER NOT NULL,
                 PublishedAt TEXT NOT NULL,
                 UpdatedAt TEXT NOT NULL
             );
             INSERT INTO BlogPosts VALUES
-                (1, 'newest.md', 'newest', 'Newest', '<p>Newest</p>', 0, '2026-08-18T00:00:00.0000000Z', '2026-08-18T00:00:00.0000000Z'),
-                (2, 'same-date-a.md', 'same-date-a', 'Same Date A', '<p>A</p>', 0, '2026-08-17T00:00:00.0000000Z', '2026-08-17T00:00:00.0000000Z'),
-                (3, 'same-date-b.md', 'same-date-b', 'Same Date B', '<p>B</p>', 0, '2026-08-17T00:00:00.0000000Z', '2026-08-17T00:00:00.0000000Z'),
-                (4, 'future.md', 'future', 'Future', '<p>Future</p>', 0, '2099-01-01T00:00:00.0000000Z', '2099-01-01T00:00:00.0000000Z'),
-                (5, 'draft.md', 'draft', 'Draft', '<p>Draft</p>', 1, '2026-08-16T00:00:00.0000000Z', '2026-08-16T00:00:00.0000000Z');
+                (1, 'newest.md', 'newest', 'Newest', 'Newest description', '<p>Newest</p>', 0, '2026-08-18T00:00:00.0000000Z', '2026-08-18T00:00:00.0000000Z'),
+                (2, 'same-date-a.md', 'same-date-a', 'Same Date A', 'A description', '<p>A</p>', 0, '2026-08-17T00:00:00.0000000Z', '2026-08-17T00:00:00.0000000Z'),
+                (3, 'same-date-b.md', 'same-date-b', 'Same Date B', 'B description', '<p>B</p>', 0, '2026-08-17T00:00:00.0000000Z', '2026-08-17T00:00:00.0000000Z'),
+                (4, 'future.md', 'future', 'Future', 'Future description', '<p>Future</p>', 0, '2099-01-01T00:00:00.0000000Z', '2099-01-01T00:00:00.0000000Z'),
+                (5, 'draft.md', 'draft', 'Draft', 'Draft description', '<p>Draft</p>', 1, '2026-08-16T00:00:00.0000000Z', '2026-08-16T00:00:00.0000000Z');
             """;
         await command.ExecuteNonQueryAsync();
     }

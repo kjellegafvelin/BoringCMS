@@ -1,17 +1,18 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using GeekProject.BoringCms.Options;
 using Microsoft.EntityFrameworkCore;
 
 namespace GeekProject.BoringCms.Tools;
 
-public sealed class CmsCompiler(
+public sealed partial class CmsCompiler(
     IFrontMatterParser frontMatterParser,
     ISlugGenerator slugGenerator,
     IMarkdownRenderer markdownRenderer)
 {
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
 
     public async Task CompileAsync(CmsCompilerOptions options, CancellationToken cancellationToken = default)
     {
@@ -80,6 +81,7 @@ public sealed class CmsCompiler(
                 SourcePath = relativeSourcePath,
                 Slug = slug,
                 Title = title,
+                Description = GetDescription(document, html, file),
                 Html = html,
                 IsDraft = OptionalBool(document, "draft"),
                 PublishedAt = publishedAt,
@@ -112,8 +114,9 @@ public sealed class CmsCompiler(
                 throw new InvalidDataException($"Duplicate docs path '{relativePath}'.");
             }
 
+            var html = RenderWithAssets(document.Body, file, contentRoot, wwwrootPath, options);
             records.Add(new DocRecord(relativePath, directory, relativeFile, file, RequiredString(document, "title", file),
-                RenderWithAssets(document.Body, file, contentRoot, wwwrootPath, options), OptionalBool(document, "draft"), OptionalInt(document, "order"), GetLastModified(file, contentRoot)));
+                GetDescription(document, html, file), html, OptionalBool(document, "draft"), OptionalInt(document, "order"), GetLastModified(file, contentRoot)));
         }
 
         var nodes = new Dictionary<string, CompiledDocsNode>(StringComparer.OrdinalIgnoreCase);
@@ -133,6 +136,7 @@ public sealed class CmsCompiler(
                 Slug = Path.GetFileName(record.RelativePath),
                 RelativePath = record.RelativePath,
                 Title = record.Title,
+                Description = record.Description,
                 Html = record.Html,
                 IsDraft = record.IsDraft,
                 SortOrder = record.SortOrder,
@@ -225,6 +229,24 @@ public sealed class CmsCompiler(
     private static bool OptionalBool(MarkdownDocument document, string name) => document.FrontMatter.TryGetValue(name, out var value) && bool.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out var result) && result;
     private static int? OptionalInt(MarkdownDocument document, string name) => document.FrontMatter.TryGetValue(name, out var value) && int.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out var result) ? result : null;
 
+    private static string GetDescription(MarkdownDocument document, string html, string file)
+    {
+        var description = OptionalString(document, "description");
+        if (!string.IsNullOrWhiteSpace(description))
+        {
+            return description.Length <= 200
+                ? description
+                : throw new InvalidDataException($"Front matter field 'description' must be 200 characters or fewer in '{file}'.");
+        }
+
+        var paragraphMatch = FindParagraphTag().Match(html);
+        var source = paragraphMatch.Success ? paragraphMatch.Groups[1].Value : html;
+        var text = StripHtmlTags().Replace(source, " ");
+        text = NormalizeWhitespace().Replace(WebUtility.HtmlDecode(text), " ").Trim();
+
+        return text.Length <= 200 ? text : $"{text[..197].TrimEnd()}...";
+    }
+
     private static DateTime GetPublishedAt(string file, string blogRoot)
     {
         var relative = Path.GetRelativePath(blogRoot, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -277,5 +299,14 @@ public sealed class CmsCompiler(
     private static string? ParentPath(string path) => path.LastIndexOf('/') is var index && index >= 0 ? path[..index] : null;
     private static int Depth(string path) => string.IsNullOrEmpty(path) ? 0 : path.Count(character => character == '/') + 1;
 
-    private sealed record DocRecord(string RelativePath, string Directory, string RelativeFile, string File, string Title, string Html, bool IsDraft, int? SortOrder, DateTime UpdatedAt);
+    [GeneratedRegex("<p\\b[^>]*>(.*?)</p>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex FindParagraphTag();
+
+    [GeneratedRegex("<[^>]+>")]
+    private static partial Regex StripHtmlTags();
+
+    [GeneratedRegex("\\s+")]
+    private static partial Regex NormalizeWhitespace();
+
+    private sealed record DocRecord(string RelativePath, string Directory, string RelativeFile, string File, string Title, string Description, string Html, bool IsDraft, int? SortOrder, DateTime UpdatedAt);
 }

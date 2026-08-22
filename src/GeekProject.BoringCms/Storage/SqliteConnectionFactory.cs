@@ -7,7 +7,7 @@ namespace GeekProject.BoringCms.Storage;
 
 internal sealed class SqliteConnectionFactory
 {
-    private const int ExpectedSchemaVersion = 1;
+    private const int ExpectedSchemaVersion = 2;
     private readonly string connectionString;
     private readonly SemaphoreSlim validationLock = new(1, 1);
     private bool validated;

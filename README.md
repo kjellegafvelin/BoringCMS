@@ -103,11 +103,12 @@ content/
 					└── image.png
 ```
 
-This produces `/blog/hello-world`. Blog front matter requires `title`; `slug` and `draft` are optional:
+This produces `/blog/hello-world`. Blog front matter requires `title`; `description`, `slug`, and `draft` are optional:
 
 ```yaml
 ---
 title: Hello, world
+description: A short introduction to the post
 slug: hello-world
 draft: false
 ---
@@ -127,6 +128,8 @@ content/
 ```
 
 This produces `/docs`, `/docs/getting-started`, and `/docs/getting-started/installation`. Documentation supports the optional `order` front matter field for sibling navigation; entries without an order are sorted alphabetically.
+
+Blog posts and documentation nodes expose descriptions of up to 200 characters. When `description` is omitted from front matter, the compiler derives it from the first rendered paragraph and truncates it with an ellipsis when needed.
 
 Keep assets in an `assets/` directory next to their Markdown source. The compiler copies them to `wwwroot/assets/` and rewrites relative Markdown links.
 

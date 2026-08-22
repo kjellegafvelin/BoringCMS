@@ -15,7 +15,7 @@ internal sealed class SqliteDocsStore(SqliteConnectionFactory connectionFactory,
         await using var connection = await connectionFactory.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT Id, SourcePath, ParentId, Slug, RelativePath, Title, Html, IsDraft, SortOrder, UpdatedAt
+            SELECT Id, SourcePath, ParentId, Slug, RelativePath, Title, Description, Html, IsDraft, SortOrder, UpdatedAt
             FROM DocsNodes
             WHERE RelativePath = $path AND ($includeDrafts = 1 OR IsDraft = 0)
             LIMIT 1
@@ -65,8 +65,8 @@ internal sealed class SqliteDocsStore(SqliteConnectionFactory connectionFactory,
     private static DocsNode ReadNode(SqliteDataReader reader) => new()
     {
         Id = reader.GetInt64(0), SourcePath = reader.GetString(1), ParentId = reader.IsDBNull(2) ? null : reader.GetInt64(2),
-        Slug = reader.GetString(3), RelativePath = reader.GetString(4), Title = reader.GetString(5), Html = reader.GetString(6),
-        IsDraft = reader.GetBoolean(7), SortOrder = reader.IsDBNull(8) ? null : reader.GetInt32(8),
-        UpdatedAt = DateTime.Parse(reader.GetString(9), null, System.Globalization.DateTimeStyles.RoundtripKind)
+        Slug = reader.GetString(3), RelativePath = reader.GetString(4), Title = reader.GetString(5), Description = reader.GetString(6), Html = reader.GetString(7),
+        IsDraft = reader.GetBoolean(8), SortOrder = reader.IsDBNull(9) ? null : reader.GetInt32(9),
+        UpdatedAt = DateTime.Parse(reader.GetString(10), null, System.Globalization.DateTimeStyles.RoundtripKind)
     };
 }

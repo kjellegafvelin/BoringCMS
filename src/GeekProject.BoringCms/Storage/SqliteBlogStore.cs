@@ -99,6 +99,7 @@ internal sealed class SqliteBlogStore(
         SourcePath = post.SourcePath,
         Slug = post.Slug,
         Title = post.Title,
+        Description = post.Description,
         Html = post.Html,
         IsDraft = post.IsDraft,
         PublishedAt = post.PublishedAt,

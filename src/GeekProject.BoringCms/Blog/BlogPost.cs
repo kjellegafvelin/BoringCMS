@@ -6,6 +6,7 @@ public sealed class BlogPost
     public string SourcePath { get; init; } = "";
     public string Slug { get; init; } = "";
     public string Title { get; init; } = "";
+    public string Description { get; init; } = "";
     public string Html { get; init; } = "";
     public bool IsDraft { get; init; }
     public DateTime PublishedAt { get; init; }
