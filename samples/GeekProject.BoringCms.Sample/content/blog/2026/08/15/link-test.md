@@ -1,6 +1,9 @@
 ﻿---
 title: "Link test"
 draft: false
+tags:
+  - boringcms
+  - markdown
 ---
 
 

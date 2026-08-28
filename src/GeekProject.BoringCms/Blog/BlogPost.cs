@@ -11,4 +11,5 @@ public sealed class BlogPost
     public bool IsDraft { get; init; }
     public DateTime PublishedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
+    public IReadOnlyList<string> Tags { get; init; } = [];
 }

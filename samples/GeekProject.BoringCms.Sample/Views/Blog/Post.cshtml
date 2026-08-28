@@ -16,6 +16,30 @@
             }
             @(Model.IsDraft ? " (draft)" : "")
         </p>
+        @if (Model.Tags.Count > 0)
+        {
+            <ul aria-label="Tags">
+                @foreach (var tag in Model.Tags)
+                {
+                    <li>@tag</li>
+                }
+            </ul>
+        }
         @Html.Raw(Model.Html)
     </article>
+    @if (Model.RelatedPosts.Count > 0)
+    {
+        <section aria-labelledby="related-posts-heading">
+            <h2 id="related-posts-heading">Related posts</h2>
+            <ul>
+                @foreach (var relatedPost in Model.RelatedPosts)
+                {
+                    <li>
+                        <a href="@relatedPost.Url">@relatedPost.Title</a>
+                        <time datetime="@relatedPost.PublishedAt.ToString("O")">@relatedPost.PublishedAt.ToString("yyyy-MM-dd")</time>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
 }

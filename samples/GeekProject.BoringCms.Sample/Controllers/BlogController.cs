@@ -48,13 +48,34 @@ public sealed class BlogController(IBlogStore store, IOptions<BlogOptions> optio
     public async Task<IActionResult> Post(string slug, CancellationToken cancellationToken)
     {
         var post = await store.GetPostAsync(slug, cancellationToken);
-        return post is null ? NotFound() : View(ToViewModel(post, PathOptions.NormalizeRoute(options.Value.Path)));
+        if (post is null)
+        {
+            return NotFound();
+        }
+
+        var path = PathOptions.NormalizeRoute(options.Value.Path);
+        var relatedPosts = post.Tags.Count == 0
+            ? []
+            : (await store.GetPostsByTagsAsync(post.Tags, 4, cancellationToken))
+                .Where(relatedPost => relatedPost.Id != post.Id)
+                .Take(3)
+                .Select(relatedPost => new RelatedBlogPostViewModel
+                {
+                    Title = relatedPost.Title,
+                    Url = path + "/" + relatedPost.Slug,
+                    PublishedAt = relatedPost.PublishedAt
+                })
+                .ToList();
+
+        return View(ToViewModel(post, path, relatedPosts));
     }
 
-    private static BlogPostViewModel ToViewModel(BlogPost post, string path) => new()
+    private static BlogPostViewModel ToViewModel(BlogPost post, string path, IReadOnlyList<RelatedBlogPostViewModel>? relatedPosts = null) => new()
     {
         Title = post.Title, Html = post.Html, IsDraft = post.IsDraft,
         PublishedAt = post.PublishedAt, UpdatedAt = post.UpdatedAt,
-        Url = path + "/" + post.Slug
+        Url = path + "/" + post.Slug,
+        Tags = post.Tags,
+        RelatedPosts = relatedPosts ?? []
     };
 }

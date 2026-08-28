@@ -6,6 +6,8 @@ public sealed class CmsCompilationDbContext(DbContextOptions<CmsCompilationDbCon
 {
     public DbSet<CompilationMetadata> Metadata => Set<CompilationMetadata>();
     public DbSet<CompiledBlogPost> BlogPosts => Set<CompiledBlogPost>();
+    public DbSet<CompiledBlogTag> BlogTags => Set<CompiledBlogTag>();
+    public DbSet<CompiledBlogPostTag> BlogPostTags => Set<CompiledBlogPostTag>();
     public DbSet<CompiledDocsNode> DocsNodes => Set<CompiledDocsNode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -32,6 +34,31 @@ public sealed class CmsCompilationDbContext(DbContextOptions<CmsCompilationDbCon
             entity.Property(post => post.IsDraft).IsRequired();
             entity.Property(post => post.PublishedAt).IsRequired();
             entity.Property(post => post.UpdatedAt).IsRequired();
+        });
+
+        modelBuilder.Entity<CompiledBlogTag>(entity =>
+        {
+            entity.ToTable("BlogTags");
+            entity.HasKey(tag => tag.Id);
+            entity.Property(tag => tag.Id).ValueGeneratedOnAdd();
+            entity.Property(tag => tag.Name).IsRequired();
+            entity.HasIndex(tag => tag.Name).IsUnique();
+            entity.Property(tag => tag.DisplayName).IsRequired();
+        });
+
+        modelBuilder.Entity<CompiledBlogPostTag>(entity =>
+        {
+            entity.ToTable("BlogPostTags");
+            entity.HasKey(link => new { link.BlogPostId, link.BlogTagId });
+            entity.Property(link => link.Position).IsRequired();
+            entity.HasOne(link => link.BlogPost)
+                .WithMany(post => post.TagLinks)
+                .HasForeignKey(link => link.BlogPostId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(link => link.BlogTag)
+                .WithMany(tag => tag.PostLinks)
+                .HasForeignKey(link => link.BlogTagId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<CompiledDocsNode>(entity =>
@@ -73,6 +100,24 @@ public sealed class CompiledBlogPost
     public bool IsDraft { get; set; }
     public DateTime PublishedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public ICollection<CompiledBlogPostTag> TagLinks { get; } = new List<CompiledBlogPostTag>();
+}
+
+public sealed class CompiledBlogTag
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public ICollection<CompiledBlogPostTag> PostLinks { get; } = new List<CompiledBlogPostTag>();
+}
+
+public sealed class CompiledBlogPostTag
+{
+    public long BlogPostId { get; set; }
+    public long BlogTagId { get; set; }
+    public int Position { get; set; }
+    public CompiledBlogPost BlogPost { get; set; } = null!;
+    public CompiledBlogTag BlogTag { get; set; } = null!;
 }
 
 public sealed class CompiledDocsNode

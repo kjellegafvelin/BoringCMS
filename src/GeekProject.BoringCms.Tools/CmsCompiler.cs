@@ -12,7 +12,7 @@ public sealed partial class CmsCompiler(
     ISlugGenerator slugGenerator,
     IMarkdownRenderer markdownRenderer)
 {
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
 
     public async Task CompileAsync(CmsCompilerOptions options, CancellationToken cancellationToken = default)
     {
@@ -62,6 +62,7 @@ public sealed partial class CmsCompiler(
         }
 
         var slugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var tagsByName = new Dictionary<string, CompiledBlogTag>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in Directory.EnumerateFiles(blogRoot, "*.md", SearchOption.AllDirectories).OrderBy(path => path))
         {
             var relativeSourcePath = RelativePath(contentRoot, file);
@@ -76,7 +77,7 @@ public sealed partial class CmsCompiler(
             var html = RenderWithAssets(document.Body, file, contentRoot, wwwrootPath, options);
             var publishedAt = GetPublishedAt(file, blogRoot);
             var updatedAt = GetLastModified(file, contentRoot);
-            context.BlogPosts.Add(new CompiledBlogPost
+            var post = new CompiledBlogPost
             {
                 SourcePath = relativeSourcePath,
                 Slug = slug,
@@ -86,7 +87,21 @@ public sealed partial class CmsCompiler(
                 IsDraft = OptionalBool(document, "draft"),
                 PublishedAt = publishedAt,
                 UpdatedAt = updatedAt
-            });
+            };
+            foreach (var (tagName, position) in OptionalTags(document, file).Select((tag, index) => (tag, index)))
+            {
+                var normalizedName = tagName.ToUpperInvariant();
+                if (!tagsByName.TryGetValue(normalizedName, out var tag))
+                {
+                    tag = new CompiledBlogTag { Name = normalizedName, DisplayName = tagName };
+                    tagsByName.Add(normalizedName, tag);
+                    context.BlogTags.Add(tag);
+                }
+
+                post.TagLinks.Add(new CompiledBlogPostTag { BlogPost = post, BlogTag = tag, Position = position });
+            }
+
+            context.BlogPosts.Add(post);
         }
     }
 
@@ -228,6 +243,37 @@ public sealed partial class CmsCompiler(
     private static string? OptionalString(MarkdownDocument document, string name) => document.FrontMatter.TryGetValue(name, out var value) ? Convert.ToString(value, CultureInfo.InvariantCulture) : null;
     private static bool OptionalBool(MarkdownDocument document, string name) => document.FrontMatter.TryGetValue(name, out var value) && bool.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out var result) && result;
     private static int? OptionalInt(MarkdownDocument document, string name) => document.FrontMatter.TryGetValue(name, out var value) && int.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out var result) ? result : null;
+
+    private static IReadOnlyList<string> OptionalTags(MarkdownDocument document, string file)
+    {
+        if (!document.FrontMatter.TryGetValue("tags", out var value) || value is null)
+        {
+            return [];
+        }
+
+        if (value is string || value is not IEnumerable<object?> values)
+        {
+            throw new InvalidDataException($"Front matter field 'tags' must be a YAML sequence in '{file}'.");
+        }
+
+        var tags = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in values)
+        {
+            var tag = Convert.ToString(item, CultureInfo.InvariantCulture)?.Trim();
+            if (string.IsNullOrWhiteSpace(tag))
+            {
+                throw new InvalidDataException($"Front matter field 'tags' cannot contain blank values in '{file}'.");
+            }
+
+            if (seen.Add(tag))
+            {
+                tags.Add(tag);
+            }
+        }
+
+        return tags;
+    }
 
     private static string GetDescription(MarkdownDocument document, string html, string file)
     {

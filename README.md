@@ -103,7 +103,7 @@ content/
 					└── image.png
 ```
 
-This produces `/blog/hello-world`. Blog front matter requires `title`; `description`, `slug`, and `draft` are optional:
+This produces `/blog/hello-world`. Blog front matter requires `title`; `description`, `slug`, `draft`, and `tags` are optional:
 
 ```yaml
 ---
@@ -111,6 +111,9 @@ title: Hello, world
 description: A short introduction to the post
 slug: hello-world
 draft: false
+tags:
+	- cms
+	- dotnet
 ---
 
 Markdown content goes here.
@@ -130,6 +133,8 @@ content/
 This produces `/docs`, `/docs/getting-started`, and `/docs/getting-started/installation`. Documentation supports the optional `order` front matter field for sibling navigation; entries without an order are sorted alphabetically.
 
 Blog posts and documentation nodes expose descriptions of up to 200 characters. When `description` is omitted from front matter, the compiler derives it from the first rendered paragraph and truncates it with an ellipsis when needed.
+
+Blog tags are YAML sequences. Tags are de-duplicated case-insensitively within a post, and the first authored spelling is used for display. Consuming applications can call `IBlogStore.GetPostsByTagsAsync(tags, count)` to retrieve up to `count` newest visible posts matching any supplied tag. `count` must be between 1 and `BlogOptions.MaxPageSize`; drafts and future posts follow the same visibility rules as the paged blog query. `IBlogStore.GetAllTagsAsync()` returns the distinct tags used by visible posts in alphabetical order.
 
 Keep assets in an `assets/` directory next to their Markdown source. The compiler copies them to `wwwroot/assets/` and rewrites relative Markdown links.
 

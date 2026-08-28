@@ -1,6 +1,9 @@
 ---
 title: Hello from BoringCMS
 draft: false
+tags:
+  - boringcms
+  - dotnet
 ---
 
 # Hello world

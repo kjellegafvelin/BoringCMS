@@ -88,6 +88,42 @@ internal sealed class SqliteBlogStore(
         };
     }
 
+    public async Task<IReadOnlyList<BlogPost>> GetPostsByTagsAsync(IReadOnlyCollection<string> tags, int count, CancellationToken cancellationToken = default)
+    {
+        var normalizedTags = NormalizeTags(tags);
+        var maxPageSize = blogOptions.Value.MaxPageSize;
+        if (count < 1 || count > maxPageSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, $"Count must be between 1 and {maxPageSize}.");
+        }
+
+        await ValidateSchemaAsync(cancellationToken);
+        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.BlogPosts
+            .AsNoTracking()
+            .Where(post => (IncludeDrafts || !post.IsDraft) && post.PublishedAt <= DateTime.Today)
+            .Where(post => post.TagLinks.Any(link => normalizedTags.Contains(link.BlogTag.Name)))
+            .OrderByDescending(post => post.PublishedAt)
+            .ThenBy(post => post.Slug)
+            .Take(count)
+            .Select(ToBlogPost())
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<string>> GetAllTagsAsync(CancellationToken cancellationToken = default)
+    {
+        await ValidateSchemaAsync(cancellationToken);
+        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.BlogTags
+            .AsNoTracking()
+            .Where(tag => tag.PostLinks.Any(link =>
+                (IncludeDrafts || !link.BlogPost.IsDraft) && link.BlogPost.PublishedAt <= DateTime.Today))
+            .OrderBy(tag => tag.Name)
+            .ThenBy(tag => tag.DisplayName)
+            .Select(tag => tag.DisplayName)
+            .ToListAsync(cancellationToken);
+    }
+
     private async Task ValidateSchemaAsync(CancellationToken cancellationToken)
     {
         await using var connection = await connectionFactory.OpenAsync(cancellationToken);
@@ -103,6 +139,32 @@ internal sealed class SqliteBlogStore(
         Html = post.Html,
         IsDraft = post.IsDraft,
         PublishedAt = post.PublishedAt,
-        UpdatedAt = post.UpdatedAt
+        UpdatedAt = post.UpdatedAt,
+        Tags = post.TagLinks
+            .OrderBy(link => link.Position)
+            .Select(link => link.BlogTag.DisplayName)
+            .ToList()
     };
+
+    private static string[] NormalizeTags(IReadOnlyCollection<string> tags)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        var normalizedTags = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tag in tags)
+        {
+            if (string.IsNullOrWhiteSpace(tag))
+            {
+                throw new ArgumentException("Tags must contain one or more non-blank values.", nameof(tags));
+            }
+
+            normalizedTags.Add(tag.Trim().ToUpperInvariant());
+        }
+
+        if (normalizedTags.Count == 0)
+        {
+            throw new ArgumentException("At least one tag is required.", nameof(tags));
+        }
+
+        return normalizedTags.ToArray();
+    }
 }
