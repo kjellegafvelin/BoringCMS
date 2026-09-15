@@ -112,8 +112,8 @@ description: A short introduction to the post
 slug: hello-world
 draft: false
 tags:
-	- cms
-	- dotnet
+  - cms
+  - dotnet
 ---
 
 Markdown content goes here.
@@ -139,6 +139,38 @@ Blog tags are YAML sequences. Tags are de-duplicated case-insensitively within a
 Keep assets in an `assets/` directory next to their Markdown source. The compiler copies them to `wwwroot/assets/` and rewrites relative Markdown links.
 
 Links to Markdown sources beginning with `content/` are rewritten to their public routes. For example, `content/blog/2026/08/14/hello-world.md` becomes `/blog/hello-world`, and `content/docs/getting-started/installation.md` becomes `/docs/getting-started/installation`. Configured route prefixes and front-matter slugs are respected.
+
+## Compiler diagnostics
+
+Compilation failures produce one UTF-8 diagnostic on stderr using MSBuild's standard format:
+
+```text
+C:\site\content\docs\index.md(3,1): error BCG001: Invalid YAML front matter: ...
+```
+
+The package's MSBuild targets recognize the diagnostic as a build error, including its source file and available line/column for Visual Studio's Build Error List. MSBuild can also report `MSB3073` for the nonzero exit; the `BCG` entry contains the actionable cause. Paths containing spaces, parentheses, and Unicode are preserved without diagnostic-path quoting or escaping.
+
+| Code | Meaning |
+| --- | --- |
+| `BCG001` | YAML syntax or deserialization error |
+| `BCG002` | Invalid front matter, metadata, or content structure |
+| `BCG003` | File access or output-storage failure |
+| `BCG004` | Invalid CLI arguments or paths |
+| `BCG999` | Unexpected compiler failure |
+
+Locations are one-based Markdown positions, including the opening `---` line. YAML syntax errors use the problem mark (or the scanner position when the parser supplies no mark). Some errors identify the detection point rather than the original mistake. Metadata validation has no field locations and reports only the file. Control characters are flattened in messages; filenames containing control characters are displayed with a tool-level origin instead of a clickable path.
+
+Front matter uses spaces for YAML indentation, not tabs. `title` must be a nonblank string. A present `slug` must be a nonblank string; a present `description` must be a string of at most 200 characters (blank descriptions retain automatic generation). `draft` accepts true/false, and `order` accepts a 32-bit integer, including their quoted forms. Invalid present values and null scalar fields now fail instead of silently defaulting or being converted to strings. `tags` must contain nonblank strings; omitted or null tags remain empty. Absent `draft` and `order` retain their existing defaults. Unknown fields are unchanged.
+
+The CLI returns `0` on success, `1` on compilation failure, and `2` on usage errors. For troubleshooting, append `--verbose` to the tool invocation:
+
+```powershell
+dotnet path/to/GeekProject.BoringCms.Tools.dll --content-root . --verbose
+```
+
+Normal output omits stack traces. Verbose output adds a JSON-escaped exception chain on stdout, with colons escaped to prevent additional MSBuild error recognition. Direct compiler callers receive `CmsCompilationException` with code, file, optional location, and the original exception chain where applicable.
+
+Failed compilation removes its incomplete database so a later incremental build retries. Existing generated output is not restored; if cleanup fails due to a lock or permissions, resolve that problem and remove the incomplete database before rebuilding.
 
 ## Configuration
 

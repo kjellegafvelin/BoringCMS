@@ -16,6 +16,44 @@ public sealed partial class CmsCompiler(
 
     public async Task CompileAsync(CmsCompilerOptions options, CancellationToken cancellationToken = default)
     {
+        var databasePath = Path.GetFullPath(Path.Combine(options.ContentRoot, options.OutputDatabasePath));
+        var ownsDatabase = false;
+        try
+        {
+            await CompileCoreAsync(options, () => ownsDatabase = true, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            if (ownsDatabase)
+            {
+                try
+                {
+                    File.Delete(databasePath);
+                }
+                catch (Exception cleanupException) when (cleanupException is IOException or UnauthorizedAccessException)
+                {
+                    throw new CmsCompilationException("BCG003",
+                        $"{exception.Message} Could not remove incomplete database '{databasePath}': {cleanupException.Message}. Remove it before rebuilding.", exception,
+                        exception is CmsCompilationException diagnostic ? diagnostic.FilePath : databasePath);
+                }
+            }
+
+            if (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new CmsCompilationException("BCG003", $"Cannot compile content or write output: {exception.Message}", exception);
+            }
+
+            if (exception is Microsoft.Data.Sqlite.SqliteException sqlite && sqlite.SqliteErrorCode is 3 or 8 or 10 or 13 or 14)
+            {
+                throw new CmsCompilationException("BCG003", $"Cannot write database: {exception.Message}", exception, databasePath);
+            }
+
+            throw;
+        }
+    }
+
+    private async Task CompileCoreAsync(CmsCompilerOptions options, Action databaseCreating, CancellationToken cancellationToken)
+    {
         var contentRoot = Path.GetFullPath(options.ContentRoot);
         var databasePath = Path.GetFullPath(Path.Combine(contentRoot, options.OutputDatabasePath));
         var wwwrootPath = Path.GetFullPath(Path.Combine(contentRoot, options.WwwrootPath));
@@ -32,6 +70,7 @@ public sealed partial class CmsCompiler(
             File.Delete(databasePath);
         }
 
+        databaseCreating();
         var optionsBuilder = new DbContextOptionsBuilder<CmsCompilationDbContext>()
             .UseSqlite($"Data Source={databasePath};Pooling=False");
         await using var context = new CmsCompilationDbContext(optionsBuilder.Options);
@@ -66,12 +105,12 @@ public sealed partial class CmsCompiler(
         foreach (var file in Directory.EnumerateFiles(blogRoot, "*.md", SearchOption.AllDirectories).OrderBy(path => path))
         {
             var relativeSourcePath = RelativePath(contentRoot, file);
-            var document = frontMatterParser.Parse(await File.ReadAllTextAsync(file, cancellationToken));
+            var document = await ReadDocumentAsync(file, cancellationToken);
             var title = RequiredString(document, "title", file);
             var slug = OptionalString(document, "slug") ?? slugGenerator.Generate(Path.GetFileNameWithoutExtension(file));
             if (string.IsNullOrWhiteSpace(slug) || !slugs.Add(slug))
             {
-                throw new InvalidDataException($"Duplicate or invalid blog slug '{slug}' in '{relativeSourcePath}'.");
+                throw new CmsCompilationException("BCG002", $"Duplicate or invalid blog slug '{slug}'.", filePath: file);
             }
 
             var html = RenderWithAssets(document.Body, file, contentRoot, wwwrootPath, options);
@@ -118,7 +157,7 @@ public sealed partial class CmsCompiler(
         foreach (var file in Directory.EnumerateFiles(docsRoot, "*.md", SearchOption.AllDirectories).OrderBy(path => path))
         {
             var relativeFile = Path.GetRelativePath(docsRoot, file).Replace('\\', '/');
-            var document = frontMatterParser.Parse(await File.ReadAllTextAsync(file, cancellationToken));
+            var document = await ReadDocumentAsync(file, cancellationToken);
             var directory = Path.GetDirectoryName(relativeFile)?.Replace('\\', '/') ?? "";
             var filename = Path.GetFileNameWithoutExtension(relativeFile);
             var isIndex = filename.Equals("index", StringComparison.OrdinalIgnoreCase);
@@ -126,7 +165,7 @@ public sealed partial class CmsCompiler(
             var relativePath = string.IsNullOrEmpty(directory) || !isIndex ? JoinPath(directory, slug) : directory;
             if (!paths.Add(relativePath))
             {
-                throw new InvalidDataException($"Duplicate docs path '{relativePath}'.");
+                throw new CmsCompilationException("BCG002", $"Duplicate docs path '{relativePath}'.", filePath: file);
             }
 
             var html = RenderWithAssets(document.Body, file, contentRoot, wwwrootPath, options);
@@ -141,7 +180,7 @@ public sealed partial class CmsCompiler(
             CompiledDocsNode? parent = parentPath is not null && nodes.TryGetValue(parentPath, out var parentNode) ? parentNode : null;
             if (parentPath is not null && parent is null)
             {
-                throw new InvalidDataException($"Docs node '{record.RelativePath}' has missing parent '{parentPath}'.");
+                throw new CmsCompilationException("BCG002", $"Docs node '{record.RelativePath}' has missing parent '{parentPath}'.", filePath: record.File);
             }
 
             var node = new CompiledDocsNode
@@ -163,6 +202,18 @@ public sealed partial class CmsCompiler(
     }
 
     private string RenderWithAssets(string markdown, string markdownFile, string contentRoot, string wwwrootPath, CmsCompilerOptions options)
+    {
+        try
+        {
+            return RenderWithAssetsCore(markdown, markdownFile, contentRoot, wwwrootPath, options);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new CmsCompilationException("BCG003", $"Cannot copy content assets: {exception.Message}", exception, markdownFile);
+        }
+    }
+
+    private string RenderWithAssetsCore(string markdown, string markdownFile, string contentRoot, string wwwrootPath, CmsCompilerOptions options)
     {
         var directory = Path.GetDirectoryName(markdownFile)!;
         var sourceAssets = Path.Combine(directory, "assets");
@@ -207,7 +258,7 @@ public sealed partial class CmsCompiler(
             return url;
         }
 
-        var document = frontMatterParser.Parse(File.ReadAllText(file));
+        var document = ReadDocument(file);
         var filename = Path.GetFileNameWithoutExtension(file);
         var slug = OptionalString(document, "slug") ?? slugGenerator.Generate(filename);
         var relativePath = sourcePath["content/".Length..];
@@ -237,12 +288,82 @@ public sealed partial class CmsCompiler(
     private static string RequiredString(MarkdownDocument document, string name, string file)
     {
         var value = OptionalString(document, name);
-        return string.IsNullOrWhiteSpace(value) ? throw new InvalidDataException($"Front matter field '{name}' is required in '{file}'.") : value;
+        return string.IsNullOrWhiteSpace(value) ? throw new CmsCompilationException("BCG002", $"Front matter field '{name}' is required.", filePath: file) : value;
     }
 
-    private static string? OptionalString(MarkdownDocument document, string name) => document.FrontMatter.TryGetValue(name, out var value) ? Convert.ToString(value, CultureInfo.InvariantCulture) : null;
-    private static bool OptionalBool(MarkdownDocument document, string name) => document.FrontMatter.TryGetValue(name, out var value) && bool.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out var result) && result;
-    private static int? OptionalInt(MarkdownDocument document, string name) => document.FrontMatter.TryGetValue(name, out var value) && int.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out var result) ? result : null;
+    private static string? OptionalString(MarkdownDocument document, string name)
+    {
+        if (!document.FrontMatter.TryGetValue(name, out var value)) return null;
+        return value is string text ? text : throw InvalidField(name, "a string");
+    }
+
+    private static bool OptionalBool(MarkdownDocument document, string name)
+    {
+        if (!document.FrontMatter.TryGetValue(name, out var value)) return false;
+        return value is bool boolean ? boolean : value is string text && bool.TryParse(text, out var result)
+            ? result : throw InvalidField(name, "true or false");
+    }
+
+    private static int? OptionalInt(MarkdownDocument document, string name)
+    {
+        if (!document.FrontMatter.TryGetValue(name, out var value)) return null;
+        return value is int number ? number : value is string text && int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)
+            ? result : throw InvalidField(name, "a 32-bit integer");
+    }
+
+    private static CmsCompilationException InvalidField(string name, string expected) =>
+        new("BCG002", $"Front matter field '{name}' must be {expected}.");
+
+    private async Task<MarkdownDocument> ReadDocumentAsync(string file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return ParseDocument(await File.ReadAllTextAsync(file, cancellationToken), file);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new CmsCompilationException("BCG003", $"Cannot read Markdown: {exception.Message}", exception, file);
+        }
+    }
+
+    private MarkdownDocument ReadDocument(string file)
+    {
+        try
+        {
+            return ParseDocument(File.ReadAllText(file), file);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new CmsCompilationException("BCG003", $"Cannot read Markdown: {exception.Message}", exception, file);
+        }
+    }
+
+    private MarkdownDocument ParseDocument(string source, string file)
+    {
+        try
+        {
+            var document = frontMatterParser.Parse(source);
+            RequiredString(document, "title", file);
+            if (OptionalString(document, "slug") is { } slug && string.IsNullOrWhiteSpace(slug))
+            {
+                throw InvalidField("slug", "a nonblank string");
+            }
+
+            GetDescription(document, "", file);
+            OptionalBool(document, "draft");
+            OptionalInt(document, "order");
+            OptionalTags(document, file);
+            return document;
+        }
+        catch (CmsCompilationException exception)
+        {
+            throw exception.WithFile(file);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new CmsCompilationException("BCG002", exception.Message, exception, file);
+        }
+    }
 
     private static IReadOnlyList<string> OptionalTags(MarkdownDocument document, string file)
     {
@@ -253,17 +374,17 @@ public sealed partial class CmsCompiler(
 
         if (value is string || value is not IEnumerable<object?> values)
         {
-            throw new InvalidDataException($"Front matter field 'tags' must be a YAML sequence in '{file}'.");
+            throw new CmsCompilationException("BCG002", "Front matter field 'tags' must be a YAML sequence.", filePath: file);
         }
 
         var tags = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in values)
         {
-            var tag = Convert.ToString(item, CultureInfo.InvariantCulture)?.Trim();
+            var tag = (item as string)?.Trim();
             if (string.IsNullOrWhiteSpace(tag))
             {
-                throw new InvalidDataException($"Front matter field 'tags' cannot contain blank values in '{file}'.");
+                throw new CmsCompilationException("BCG002", "Front matter field 'tags' must contain nonblank strings.", filePath: file);
             }
 
             if (seen.Add(tag))
@@ -282,7 +403,7 @@ public sealed partial class CmsCompiler(
         {
             return description.Length <= 200
                 ? description
-                : throw new InvalidDataException($"Front matter field 'description' must be 200 characters or fewer in '{file}'.");
+                : throw new CmsCompilationException("BCG002", "Front matter field 'description' must be 200 characters or fewer.", filePath: file);
         }
 
         var paragraphMatch = FindParagraphTag().Match(html);
@@ -301,7 +422,7 @@ public sealed partial class CmsCompiler(
             !int.TryParse(relative[1], NumberStyles.None, CultureInfo.InvariantCulture, out var month) ||
             !int.TryParse(relative[2], NumberStyles.None, CultureInfo.InvariantCulture, out var day))
         {
-            throw new InvalidDataException($"Blog file '{file}' must be under content/blog/<yyyy>/<MM>/<dd>/.");
+            throw new CmsCompilationException("BCG002", "Blog file must be under content/blog/<yyyy>/<MM>/<dd>/.", filePath: file);
         }
 
         try
@@ -310,7 +431,7 @@ public sealed partial class CmsCompiler(
         }
         catch (ArgumentOutOfRangeException exception)
         {
-            throw new InvalidDataException($"Blog file '{file}' must be under content/blog/<yyyy>/<MM>/<dd>/.", exception);
+            throw new CmsCompilationException("BCG002", "Blog file must be under content/blog/<yyyy>/<MM>/<dd>/.", exception, file);
         }
     }
 
